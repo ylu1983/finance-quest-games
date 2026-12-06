@@ -9,7 +9,7 @@ export const worker: GameDef = {
   startRank: '月光族',
   startIcon: '😵',
   available: true,
-  theme: { className: 'theme-worker', currency: '存款', currencyIcon: '💵', scoreName: '理財力', promote: '升級' },
+  theme: { className: 'theme-worker', currency: '存款', currencyIcon: '💵', scoreName: '理財力', promote: '升級', examName: '升等考核', examSeconds: 40 },
   me: { name: '小陳', title: '新鮮人', look: { kind: 'human', hair: 'short', outfit: '#90caf9', collar: 'tee' } },
   cast: {
     lin: { name: '林姐', title: '理財前輩', look: { kind: 'human', hair: 'bun', hairColor: '#4e342e', outfit: '#26a69a', collar: 'suit', glasses: true } },

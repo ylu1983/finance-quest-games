@@ -9,7 +9,7 @@ export const kids: GameDef = {
   startRank: '小豬存錢筒',
   startIcon: '🐷',
   available: true,
-  theme: { className: 'theme-kids', currency: '金幣', currencyIcon: '🪙', scoreName: '星星', promote: '升級' },
+  theme: { className: 'theme-kids', currency: '金幣', currencyIcon: '🪙', scoreName: '星星', promote: '升級', examName: '小勇士挑戰', examSeconds: 0, tts: true },
   me: { name: '阿寶', title: '小豬', look: { kind: 'animal', animal: 'pig', color: '#f8bbd0', outfit: '#81d4fa' } },
   cast: {
     owl: { name: '貓頭鷹爺爺', title: '智慧老師', look: { kind: 'animal', animal: 'owl', color: '#a1887f', outfit: '#6d4c41', accessory: 'glasses' } },

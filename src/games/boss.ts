@@ -10,7 +10,7 @@ export const boss: GameDef = {
   startRank: '布衣',
   startIcon: '👨‍🌾',
   available: true,
-  theme: { className: 'theme-boss', currency: '銀兩', currencyIcon: '💰', scoreName: '政績', promote: '晉升' },
+  theme: { className: 'theme-boss', currency: '銀兩', currencyIcon: '💰', scoreName: '政績', promote: '晉升', examName: '科舉大考', examSeconds: 40 },
   me: { name: '你', title: '布衣', look: { kind: 'human', hair: 'short', hat: 'scarf', outfit: '#a1887f', collar: 'robe' } },
   cast: {
     zhou: { name: '周先生', title: '老帳房', look: { kind: 'human', hair: 'bun', outfit: '#5d4037', collar: 'robe', beard: true, old: true, glasses: true } },

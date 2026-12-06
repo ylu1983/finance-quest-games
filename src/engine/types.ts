@@ -67,6 +67,9 @@ export type GameTheme = {
   currencyIcon: string
   scoreName: string
   promote: string
+  examName: string
+  examSeconds: number
+  tts?: boolean
 }
 
 export type GameDef = {
@@ -95,4 +98,7 @@ export type Progress = {
   score: number
   items: string[]
   mistakes: Mistake[]
+  exams: Record<string, number>
+  daily: { date: string; streak: number }
+  sims: Record<string, number>
 }

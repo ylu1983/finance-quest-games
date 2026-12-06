@@ -20,44 +20,6 @@ const starsFor = (correct: number, total: number) => {
   return r >= 1 ? 3 : r >= 0.6 ? 2 : 1
 }
 
-function parseNum(s: string, unit?: string) {
-  let t = s.normalize('NFKC').replace(/[,\s]/g, '').replace(/^[−–]/, '-')
-  const short = unit && unit.length > 1 && unit.endsWith('元') ? unit.slice(0, -1) : undefined
-  if (unit && t.endsWith(unit)) t = t.slice(0, -unit.length)
-  else if (short && t.endsWith(short)) t = t.slice(0, -short.length)
-  return Number(t.replace(/%$/, ''))
-}
-
-function isCorrectNumber(q: Extract<Question, { type: 'number' }>, input: string) {
-  const v = parseNum(input, q.unit)
-  if (!Number.isFinite(v) || input.trim() === '') return false
-  return Math.abs(v - q.answer) <= (q.tolerance ?? 0.05)
-}
-
-function answerText(q: Question) {
-  if (q.type === 'choice') return q.options[q.answer]
-  if (q.type === 'tf') return q.answer ? '對（O）' : '不對（X）'
-  return `${q.answer.toLocaleString()}${q.unit ?? ''}`
-}
-
-function Table({ t }: { t: TableData }) {
-  return (
-    <table className="fin-table">
-      {t.caption && <caption>{t.caption}</caption>}
-      <tbody>
-        {t.rows.map(([k, v], i) => (
-          <tr key={i}>
-            <td>{k}</td>
-            <td className="num">{v}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  )
-}
-
-const Stars = ({ n }: { n: number }) => <span className="stars">{'★'.repeat(n)}{'☆'.repeat(3 - n)}</span>
-
 function useTypewriter(text: string, key: string) {
   const [shown, setShown] = useState({ key, n: 0 })
   const n = shown.key === key ? shown.n : 0
@@ -67,60 +29,6 @@ function useTypewriter(text: string, key: string) {
     return () => window.clearTimeout(t)
   }, [n, text, key])
   return { visible: text.slice(0, n), done: n >= text.length, finish: () => setShown({ key, n: text.length }) }
-}
-
-type Answer = { ok: boolean; picked: number | boolean | string }
-
-function AskPanel({ q, answer, onAnswer }: { q: Question; answer?: Answer; onAnswer: (a: Answer) => void }) {
-  const [input, setInput] = useState('')
-  const done = answer !== undefined
-  if (q.type === 'number')
-    return (
-      <div className="ask-panel">
-        {q.table && <Table t={q.table} />}
-        <form
-          className="number-input"
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (!done && input.trim()) onAnswer({ ok: isCorrectNumber(q, input), picked: input })
-          }}
-        >
-          <input
-            inputMode="decimal"
-            value={done ? String(answer.picked) : input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder="輸入數字"
-            disabled={done}
-            autoFocus
-          />
-          {q.unit && <span className="unit">{q.unit}</span>}
-          <button className="btn primary" disabled={done || !input.trim()}>
-            回答
-          </button>
-        </form>
-      </div>
-    )
-  const opts: [number | boolean, string][] =
-    q.type === 'tf' ? [[true, '⭕ 對'], [false, '❌ 不對']] : q.options.map((o, i) => [i, o])
-  return (
-    <div className="ask-panel">
-      {q.table && <Table t={q.table} />}
-      <div className={`options ${q.type === 'tf' ? 'tf' : ''}`}>
-        {opts.map(([v, label], i) => {
-          let cls = 'option'
-          if (done) {
-            if (v === q.answer) cls += ' correct'
-            else if (v === answer.picked) cls += ' wrong'
-          }
-          return (
-            <button key={i} className={cls} disabled={done} onClick={() => onAnswer({ ok: v === q.answer, picked: v })}>
-              {q.type === 'choice' && <span className="opt-letter">{'ABCDE'[i]}</span>} {label}
-            </button>
-          )
-        })}
-      </div>
-    </div>
-  )
 }
 
 function LevelPlayer({

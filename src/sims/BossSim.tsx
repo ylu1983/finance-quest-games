@@ -19,6 +19,7 @@ export default function BossSim({ onFinish, onExit }: SimProps) {
   const [cash, setCash] = useState(START)
   const [ar, setAr] = useState(0)
   const [inv, setInv] = useState(0)
+  const [avg, setAvg] = useState(COST)
   const [loan, setLoan] = useState(0)
   const [profitSum, setProfitSum] = useState(0)
   const [price, setPrice] = useState(120)
@@ -27,7 +28,7 @@ export default function BossSim({ onFinish, onExit }: SimProps) {
   const [log, setLog] = useState<Month[]>([])
   const [over, setOver] = useState<'' | 'bankrupt' | 'done'>('')
 
-  const equity = cash + ar + inv * COST - loan
+  const equity = cash + ar + inv * avg - loan
 
   const run = () => {
     const r = Math.random()
@@ -37,6 +38,7 @@ export default function BossSim({ onFinish, onExit }: SimProps) {
     let demand = Math.round(3500 * season * (120 / price) ** 2 * rand(0.85, 1.15) * (ev === 0 ? EVENTS[0][1] : 1))
     const bigOrder = ev === 1 ? EVENTS[1][2] : 0
     const stock = inv + buy
+    const newAvg = stock > 0 ? (inv * avg + buy * unitCost) / stock : COST
     const sold = Math.min(stock, demand + bigOrder)
     const bigSold = Math.min(bigOrder, Math.max(0, sold - Math.min(demand, sold)))
     demand = sold - bigSold
@@ -48,7 +50,7 @@ export default function BossSim({ onFinish, onExit }: SimProps) {
     const left = stock - sold
     const storage = left * 2
     const newCash = cash + ar + cashSales - buy * unitCost - FIXED - interest - storage + loanChange
-    const profit = revenue - sold * COST - (ev === 2 ? buy * 10 : 0) - FIXED - interest - storage
+    const profit = revenue - sold * newAvg - FIXED - interest - storage
     let tip = ''
     if (newCash < 300000 && profit > 0) tip = '帳上賺錢，現金卻變少：錢卡在「應收帳款」和「存貨」裡！'
     else if (left > 4000) tip = '倉庫堆太多貨，錢變成箱子躺在倉庫，還要付倉儲費。'
@@ -60,6 +62,7 @@ export default function BossSim({ onFinish, onExit }: SimProps) {
     setCash(newCash)
     setAr(credit)
     setInv(left)
+    setAvg(newAvg)
     setLoan(loan + loanChange)
     setProfitSum(profitSum + profit)
     setFin('none')
@@ -68,7 +71,7 @@ export default function BossSim({ onFinish, onExit }: SimProps) {
     else setM(m + 1)
   }
 
-  const finalEquity = cash + ar + inv * COST - loan
+  const finalEquity = cash + ar + inv * avg - loan
   const grade = finalEquity >= 2200000 ? '商業帝王' : finalEquity >= 1600000 ? '一方富商' : finalEquity >= START ? '小有成就' : '還要再練'
 
   return (

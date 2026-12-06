@@ -21,7 +21,7 @@ const starsFor = (correct: number, total: number) => {
 }
 
 function parseNum(s: string, unit?: string) {
-  let t = s.normalize('NFKC').replace(/[,\s]/g, '')
+  let t = s.normalize('NFKC').replace(/[,\s]/g, '').replace(/^[−–]/, '-')
   const short = unit && unit.length > 1 && unit.endsWith('元') ? unit.slice(0, -1) : undefined
   if (unit && t.endsWith(unit)) t = t.slice(0, -unit.length)
   else if (short && t.endsWith(short)) t = t.slice(0, -short.length)

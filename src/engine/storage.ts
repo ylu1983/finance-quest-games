@@ -14,9 +14,17 @@ export function loadProgress(gameId: string): Progress {
 }
 
 export function saveProgress(gameId: string, p: Progress) {
-  localStorage.setItem(key(gameId), JSON.stringify(p))
+  try {
+    localStorage.setItem(key(gameId), JSON.stringify(p))
+  } catch {
+    // storage unavailable (e.g. blocked or full): keep playing without saving
+  }
 }
 
 export function clearProgress(gameId: string) {
-  localStorage.removeItem(key(gameId))
+  try {
+    localStorage.removeItem(key(gameId))
+  } catch {
+    // storage unavailable
+  }
 }

@@ -13,6 +13,21 @@ import SaveCode from './SaveCode'
 import { canSpeak, speak, stopSpeaking } from './speech'
 import { sims } from '../sims'
 
+const readPref = (k: string) => {
+  try {
+    return localStorage.getItem(k)
+  } catch {
+    return null
+  }
+}
+const writePref = (k: string, v: string) => {
+  try {
+    localStorage.setItem(k, v)
+  } catch {
+    // storage unavailable
+  }
+}
+
 type Flat = { level: Level; chapter: Chapter; ci: number; li: number; gi: number }
 
 type View =
@@ -81,7 +96,10 @@ function LevelPlayer({
   const text = 'say' in step ? step.say : 'ask' in step ? step.ask.q : ''
   const tw = useTypewriter(text, `${level.id}-${idx}`)
   const answer = answers[idx]
-  const [read, setRead] = useState(() => localStorage.getItem('fqg:tts') === null ? !!game.theme.tts : localStorage.getItem('fqg:tts') === '1')
+  const [read, setRead] = useState(() => {
+    const v = readPref('fqg:tts')
+    return v === null ? !!game.theme.tts : v === '1'
+  })
   useEffect(() => {
     if (!read) return
     speak('note' in step ? [step.note.title, ...(step.note.body ?? [])].join('。') : text)
@@ -124,7 +142,7 @@ function LevelPlayer({
               className={`chip ${read ? 'on' : ''}`}
               title="語音朗讀"
               onClick={() => {
-                localStorage.setItem('fqg:tts', read ? '0' : '1')
+                writePref('fqg:tts', read ? '0' : '1')
                 if (read) stopSpeaking()
                 setRead(!read)
               }}

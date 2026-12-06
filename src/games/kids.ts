@@ -162,7 +162,7 @@ export const kids: GameDef = {
         ] },
       ],
       quiz: [
-        { type: 'number', q: '今天收入 500 元，進貨花了 300 元，賺了多少元？', answer: 200, unit: '元', explain: '500 − 300 = 200 元。' },
+        { type: 'number', q: '今天把進貨的商品全部賣完，收入 500 元，這些商品的進貨成本是 300 元，賺了多少元？', answer: 200, unit: '元', explain: '500 − 300 = 200 元。' },
         { type: 'choice', q: '麵包放太久會壞掉，進貨時應該？', options: ['一次買超多', '估計能賣多少再進貨', '不要進貨', '隨便買'], answer: 1, explain: '估計需求再進貨，才不會浪費。' },
         { type: 'number', q: '進貨 10 顆蘋果每顆 8 元，總共花多少元？', answer: 80, unit: '元', explain: '10 × 8 = 80 元。' },
         { type: 'tf', q: '賺到的錢應該全部花光，下次再說。', answer: false, explain: '要留一些錢當下次進貨的本錢。' },

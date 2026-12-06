@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import GameShell from './engine/GameShell'
+import Portrait from './engine/Portrait'
 import { games } from './games'
 
 const readHash = () => window.location.hash.replace(/^#\/?/, '')
@@ -29,7 +30,11 @@ export default function App() {
             className={`game-card ${g.theme.className} ${g.available ? '' : 'disabled'}`}
             href={g.available ? `#/${g.id}` : undefined}
           >
-            <div className="game-card-icon">{g.startIcon} → {g.chapters.at(-1)?.icon ?? '🏆'}</div>
+            <div className="game-card-portraits">
+              <Portrait look={g.me.look} mood="happy" />
+              <Portrait look={Object.values(g.cast)[0].look} />
+              <span className="game-card-icon">{g.startIcon} → {g.chapters.at(-1)?.icon ?? '🏆'}</span>
+            </div>
             <h2>{g.title}</h2>
             <p className="audience">{g.audience}</p>
             <p>{g.subtitle}</p>

@@ -1,8 +1,8 @@
 import type { Progress } from './types'
 
-const key = (gameId: string) => `fqg:${gameId}:v1`
+const key = (gameId: string) => `fqg:${gameId}:v2`
 
-export const emptyProgress = (): Progress => ({ chapters: {}, coins: 0, score: 0, mistakes: [] })
+export const emptyProgress = (): Progress => ({ levels: {}, coins: 0, score: 0, items: [], mistakes: [] })
 
 export function loadProgress(gameId: string): Progress {
   try {

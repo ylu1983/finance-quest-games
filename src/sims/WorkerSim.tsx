@@ -28,7 +28,7 @@ export default function WorkerSim({ onFinish, onExit }: SimProps) {
       const premium = insured ? s * 0.03 : 0
       const toCash = Math.max(0, Math.min(save - premium, s * 0.5 - c))
       c += toCash
-      inv = inv * (1 + RATES[alloc] + rand(-0.02, 0.02)) + (save - premium - toCash)
+      inv = inv * (1 + RATES[alloc] + (alloc === 'save' ? 0 : rand(-0.02, 0.02))) + (save - premium - toCash)
       c *= 1.01
       s *= 1.03
     }

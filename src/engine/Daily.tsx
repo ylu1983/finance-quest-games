@@ -1,10 +1,11 @@
-import type { GameDef, Progress, Question } from './types'
+import type { GameDef, Progress } from './types'
 import { AskPanel, type Answer } from './Ask'
 import { useState } from 'react'
 import { today } from './daily'
+import { askPool } from './askUtils'
 
-function pick(game: GameDef, date: string): { q: Question; who: string } {
-  const pool = game.chapters.flatMap((c) => c.levels.flatMap((l) => l.steps.flatMap((s) => ('ask' in s ? [{ q: s.ask, who: s.who }] : []))))
+function pick(game: GameDef, date: string) {
+  const pool = askPool(game.chapters.flatMap((c) => c.levels))
   let h = 0
   for (const ch of date + game.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0
   return pool[h % pool.length]

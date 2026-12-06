@@ -1,4 +1,4 @@
-import type { Question } from './types'
+import type { Level, Question, TableData } from './types'
 
 export const HINT_COST = 20
 
@@ -22,3 +22,15 @@ export function answerText(q: Question) {
   return `${q.answer.toLocaleString()}${q.unit ?? ''}`
 }
 
+
+export type PoolQ = { q: Question; who: string; levelId: string }
+
+export function askPool(levels: Level[]): PoolQ[] {
+  return levels.flatMap((l) => {
+    let ctx: TableData | undefined
+    return l.steps.flatMap((s) => {
+      if ('note' in s) ctx = s.note.table ?? ctx
+      return 'ask' in s ? [{ q: s.ask.table || !ctx ? s.ask : { ...s.ask, table: ctx }, who: s.who, levelId: l.id }] : []
+    })
+  })
+}

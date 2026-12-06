@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Chapter, GameDef, Look, Question } from './types'
 import { AskPanel, type Answer } from './Ask'
-import { answerText } from './askUtils'
+import { answerText, askPool, type PoolQ } from './askUtils'
 import Portrait from './Portrait'
 import Scene from './Scene'
 
@@ -22,7 +22,7 @@ export default function Exam({
   onExit: () => void
 }) {
   const [pool] = useState(() => {
-    const all = chapter.levels.flatMap((l) => l.steps.flatMap((s) => ('ask' in s ? [{ q: s.ask, who: s.who }] : [])))
+    const all = askPool(chapter.levels)
     return [...all].sort(() => Math.random() - 0.5).slice(0, QUESTIONS)
   })
   const [i, setI] = useState(0)

@@ -11,6 +11,8 @@ type View =
   | { kind: 'finale' }
   | { kind: 'mistakes' }
 
+const DEFAULT_WORDS = { unit: '卷', study: '研讀', exam: '進入考場', promote: '晉升' }
+
 const starsFor = (ratio: number) => (ratio >= 1 ? 3 : ratio >= 0.8 ? 2 : ratio >= 0.6 ? 1 : 0)
 
 function parseNum(s: string, unit?: string) {
@@ -160,6 +162,7 @@ function QuizCard({
 }
 
 export default function GameShell({ game, onExit }: { game: GameDef; onExit: () => void }) {
+  const w = game.theme.words ?? DEFAULT_WORDS
   const [progress, setProgress] = useState<Progress>(() => loadProgress(game.id))
   const [view, setView] = useState<View>({ kind: 'map' })
 
@@ -289,7 +292,7 @@ export default function GameShell({ game, onExit }: { game: GameDef; onExit: () 
         <p className="story-text">{c.story}</p>
         <div className="row">
           <button className="btn primary" onClick={() => setView({ kind: 'lesson', ci: view.ci, li: 0 })}>
-            📜 開始研讀（{c.lessons.length} 卷）
+            📜 開始{w.study}（{c.lessons.length} {w.unit}）
           </button>
           {passed(c) && (
             <button className="btn" onClick={() => setView({ kind: 'quiz', ci: view.ci, qi: 0, correct: 0, wrong: [] })}>
@@ -306,7 +309,7 @@ export default function GameShell({ game, onExit }: { game: GameDef; onExit: () 
     body = (
       <div className="card lesson">
         <div className="lesson-step">
-          {c.exam}・第 {view.li + 1} / {c.lessons.length} 卷
+          {c.exam}・第 {view.li + 1} / {c.lessons.length} {w.unit}
         </div>
         <h2>{l.title}</h2>
         {l.body.map((p, i) => (
@@ -316,7 +319,7 @@ export default function GameShell({ game, onExit }: { game: GameDef; onExit: () 
         <div className="row">
           {view.li > 0 && (
             <button className="btn" onClick={() => setView({ ...view, li: view.li - 1 })}>
-              ← 上一卷
+              ← 上一{w.unit}
             </button>
           )}
           <button
@@ -327,7 +330,7 @@ export default function GameShell({ game, onExit }: { game: GameDef; onExit: () 
                 : setView({ ...view, li: view.li + 1 })
             }
           >
-            {last ? '✍️ 進入考場' : '下一卷 →'}
+            {last ? `✍️ ${w.exam}` : `下一${w.unit} →`}
           </button>
         </div>
       </div>
@@ -359,11 +362,11 @@ export default function GameShell({ game, onExit }: { game: GameDef; onExit: () 
     body = (
       <div className={`card result ${ok ? 'pass' : 'fail'}`}>
         <div className="big-icon">{ok ? c.icon : '📕'}</div>
-        <h2>{ok ? `恭喜晉升為「${c.rank}」！` : '可惜，差一點點！'}</h2>
+        <h2>{ok ? `恭喜${w.promote}為「${c.rank}」！` : '可惜，差一點點！'}</h2>
         <p className="score-line">
           答對 {view.correct} / {total} 題　{'★'.repeat(stars) + '☆'.repeat(3 - stars)}
         </p>
-        {!ok && <p>需答對 {Math.ceil(total * game.passRate)} 題才能晉升，再研讀一次吧。</p>}
+        {!ok && <p>需答對 {Math.ceil(total * game.passRate)} 題才能{w.promote}，再{w.study}一次吧。</p>}
         {view.wrong.length > 0 && (
           <div className="wrong-list">
             <b>待加強：</b>
@@ -385,7 +388,7 @@ export default function GameShell({ game, onExit }: { game: GameDef; onExit: () 
             </button>
           ) : (
             <button className="btn primary" onClick={() => setView({ kind: 'lesson', ci: view.ci, li: 0 })}>
-              重新研讀
+              重新{w.study}
             </button>
           )}
           <button className="btn" onClick={() => setView({ kind: 'quiz', ci: view.ci, qi: 0, correct: 0, wrong: [] })}>

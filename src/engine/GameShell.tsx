@@ -13,14 +13,16 @@ type View =
 
 const starsFor = (ratio: number) => (ratio >= 1 ? 3 : ratio >= 0.8 ? 2 : ratio >= 0.6 ? 1 : 0)
 
-function parseNum(s: string) {
-  return Number(s.replace(/[,，%\s萬元倍天件]/g, ''))
+function parseNum(s: string, unit?: string) {
+  let t = s.normalize('NFKC').replace(/[,\s]/g, '')
+  if (unit && t.endsWith(unit)) t = t.slice(0, -unit.length)
+  return Number(t.replace(/%$/, ''))
 }
 
 function isCorrectNumber(q: Extract<Question, { type: 'number' }>, input: string) {
-  const v = parseNum(input)
+  const v = parseNum(input, q.unit)
   if (!Number.isFinite(v) || input.trim() === '') return false
-  const tol = q.tolerance ?? Math.max(Math.abs(q.answer) * 0.01, 0.05)
+  const tol = q.tolerance ?? 0.05
   return Math.abs(v - q.answer) <= tol
 }
 

@@ -43,12 +43,12 @@ export default function WorkerSim({ onFinish, onExit }: SimProps) {
       inv -= cost - fromCash
     } else if (ev === 'crash') {
       const hit = alloc === 'stock' ? 0.3 : alloc === 'balance' ? 0.15 : 0
-      inv *= 1 - hit
+      if (inv > 0) inv *= 1 - hit
       event = `股市大跌，投資縮水 ${hit * 100}%`
       tip = alloc === 'save' ? '全放存款沒被跌到，但長期也長不大。' : '別在低點賣掉！長期投資本來就會遇到下跌。'
     } else if (ev === 'bull') {
       const up = alloc === 'stock' ? 0.25 : alloc === 'balance' ? 0.12 : 0
-      inv *= 1 + up
+      if (inv > 0) inv *= 1 + up
       event = `股市大漲，投資多了 ${up * 100}%`
       tip = '大漲時別太興奮加碼借錢，保持原本的配置。'
     } else if (ev === 'raise') {

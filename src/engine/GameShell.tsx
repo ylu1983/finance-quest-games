@@ -127,12 +127,14 @@ function LevelPlayer({
   game,
   flat,
   meLook,
+  replay,
   onExit,
   onComplete,
 }: {
   game: GameDef
   flat: Flat
   meLook: Look
+  replay: boolean
   onExit: () => void
   onComplete: (answers: { q: Question; ok: boolean }[]) => void
 }) {
@@ -229,7 +231,7 @@ function LevelPlayer({
         )}
         {'ask' in step && answer && (
           <div className={`feedback ${answer.ok ? 'ok' : 'ng'}`}>
-            <b>{answer.ok ? `答對了！ +10 ${game.theme.currency}` : `差一點！正確答案：${answerText(step.ask)}`}</b>
+            <b>{answer.ok ? (replay ? '答對了！' : `答對了！ +10 ${game.theme.currency}`) : `差一點！正確答案：${answerText(step.ask)}`}</b>
             <p>{step.ask.explain}</p>
           </div>
         )}
@@ -340,6 +342,7 @@ export default function GameShell({ game, onExit }: { game: GameDef; onExit: () 
           game={game}
           flat={f}
           meLook={lookFor(f.ci)}
+          replay={!!progress.levels[f.level.id]}
           onExit={() => setView({ kind: 'map' })}
           onComplete={(list) => complete(view.gi, list)}
         />

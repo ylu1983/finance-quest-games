@@ -25,6 +25,7 @@ export type GameTheme = {
   currency: string
   currencyIcon: string
   scoreName: string
+  words?: { unit: string; study: string; exam: string; promote: string }
 }
 
 export type GameDef = {

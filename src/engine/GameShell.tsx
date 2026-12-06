@@ -96,6 +96,7 @@ function LevelPlayer({
   const text = 'say' in step ? step.say : 'ask' in step ? step.ask.q : ''
   const tw = useTypewriter(text, `${level.id}-${idx}`)
   const answer = answers[idx]
+  const [hints, setHints] = useState<Record<number, boolean>>({})
   const [read, setRead] = useState(() => {
     const v = readPref('fqg:tts')
     return v === null ? !!game.theme.tts : v === '1'
@@ -187,7 +188,7 @@ function LevelPlayer({
           </div>
         )}
         {'ask' in step && tw.done && (
-          <AskPanel key={`${level.id}-${idx}`} q={step.ask} answer={answer} onAnswer={(a) => setAnswers({ ...answers, [idx]: a })} onHint={onHint} />
+          <AskPanel key={`${level.id}-${idx}`} q={step.ask} answer={answer} onAnswer={(a) => setAnswers({ ...answers, [idx]: a })} hinted={!!hints[idx]} onHint={() => onHint() && setHints({ ...hints, [idx]: true })} />
         )}
         {'ask' in step && answer && (
           <div className={`feedback ${answer.ok ? 'ok' : 'ng'}`}>

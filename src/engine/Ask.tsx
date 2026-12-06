@@ -33,18 +33,19 @@ export function AskPanel({
   answer,
   onAnswer,
   onHint,
+  hinted = false,
 }: {
   q: Question
   answer?: Answer
   onAnswer: (a: Answer) => void
-  onHint?: () => boolean
+  onHint?: () => void
+  hinted?: boolean
 }) {
   const [input, setInput] = useState('')
-  const [hinted, setHinted] = useState(false)
   const done = answer !== undefined
   const hintable = !!onHint && !done && !hinted && q.type !== 'tf'
   const hintBtn = hintable && (
-    <button type="button" className="btn hint-btn" onClick={() => onHint() && setHinted(true)}>
+    <button type="button" className="btn hint-btn" onClick={onHint}>
       🧧 用錦囊（{HINT_COST} 枚）
     </button>
   )

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Chapter, GameDef, Look, Question } from './types'
-import { AskPanel, answerText, type Answer } from './Ask'
+import { AskPanel, type Answer } from './Ask'
+import { answerText } from './askUtils'
 import Portrait from './Portrait'
 import Scene from './Scene'
 
@@ -35,11 +36,10 @@ export default function Exam({
 
   useEffect(() => {
     if (!secs || answer) return
-    if (left <= 0) {
-      setAnswers((a) => [...a, { ok: false, picked: '時間到' }])
-      return
-    }
-    const t = window.setTimeout(() => setLeft(left - 1), 1000)
+    const t = window.setTimeout(() => {
+      if (left <= 1) setAnswers((a) => [...a, { ok: false, picked: '時間到' }])
+      setLeft(left - 1)
+    }, 1000)
     return () => window.clearTimeout(t)
   }, [left, secs, answer])
 

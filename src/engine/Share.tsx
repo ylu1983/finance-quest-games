@@ -4,7 +4,7 @@ import Portrait from './Portrait'
 
 const FONT = '"Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif'
 
-export const gameUrl = (gameId: string) => `${window.location.origin}${window.location.pathname}#/${gameId}`
+const gameUrl = (gameId: string) => `${window.location.origin}${window.location.pathname}#/${gameId}`
 
 async function drawCard(svg: SVGSVGElement, game: GameDef, headline: string, sub: string, color: string) {
   const c = document.createElement('canvas')

@@ -1,8 +1,17 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import type { Chapter, GameDef, Item, Level, Look, Mood, Progress, Question, Step, TableData } from './types'
+import type { Chapter, GameDef, Item, Level, Look, Mood, Progress, Question, Step } from './types'
 import { clearProgress, loadProgress, saveProgress } from './storage'
 import Portrait from './Portrait'
 import Scene from './Scene'
+import { AskPanel, Stars, Table, type Answer } from './Ask'
+import { HINT_COST, answerText } from './askUtils'
+import Exam from './Exam'
+import Daily from './Daily'
+import { dailyReward, today } from './daily'
+import Share from './Share'
+import SaveCode from './SaveCode'
+import { canSpeak, speak, stopSpeaking } from './speech'
+import { sims } from '../sims'
 
 type Flat = { level: Level; chapter: Chapter; ci: number; li: number; gi: number }
 
@@ -13,6 +22,11 @@ type View =
   | { kind: 'bag' }
   | { kind: 'mistakes' }
   | { kind: 'finale' }
+  | { kind: 'fail'; gi: number; correct: number; total: number }
+  | { kind: 'exam'; ci: number }
+  | { kind: 'examResult'; ci: number; passed: boolean; correct: number; total: number; coins: number; promoted: boolean }
+  | { kind: 'sim' }
+  | { kind: 'print' }
 
 const starsFor = (correct: number, total: number) => {
   if (total === 0) return 3
@@ -36,6 +50,7 @@ function LevelPlayer({
   flat,
   meLook,
   replay,
+  onHint,
   onExit,
   onComplete,
 }: {
@@ -43,6 +58,7 @@ function LevelPlayer({
   flat: Flat
   meLook: Look
   replay: boolean
+  onHint: () => boolean
   onExit: () => void
   onComplete: (answers: { q: Question; ok: boolean }[]) => void
 }) {
@@ -65,6 +81,12 @@ function LevelPlayer({
   const text = 'say' in step ? step.say : 'ask' in step ? step.ask.q : ''
   const tw = useTypewriter(text, `${level.id}-${idx}`)
   const answer = answers[idx]
+  const [read, setRead] = useState(() => localStorage.getItem('fqg:tts') === null ? !!game.theme.tts : localStorage.getItem('fqg:tts') === '1')
+  useEffect(() => {
+    if (!read) return
+    speak('note' in step ? [step.note.title, ...(step.note.body ?? [])].join('。') : text)
+  }, [read, step, text])
+  useEffect(() => stopSpeaking, [])
 
   const next = () => {
     if ('who' in step && !tw.done) return tw.finish()
@@ -97,6 +119,19 @@ function LevelPlayer({
           <div className="vn-title">
             {flat.chapter.rank}・{level.title}
           </div>
+          {canSpeak && (
+            <button
+              className={`chip ${read ? 'on' : ''}`}
+              title="語音朗讀"
+              onClick={() => {
+                localStorage.setItem('fqg:tts', read ? '0' : '1')
+                if (read) stopSpeaking()
+                setRead(!read)
+              }}
+            >
+              {read ? '🔊 朗讀中' : '🔈 朗讀'}
+            </button>
+          )}
           <div className="vn-progress">
             <div style={{ width: `${((idx + 1) / level.steps.length) * 100}%` }} />
           </div>
@@ -131,11 +166,10 @@ function LevelPlayer({
               {tw.visible}
               {!tw.done && <span className="caret">▌</span>}
             </p>
-            {'ask' in step && step.ask.hint && tw.done && !answer && <p className="hint">💡 {step.ask.hint}</p>}
           </div>
         )}
         {'ask' in step && tw.done && (
-          <AskPanel key={`${level.id}-${idx}`} q={step.ask} answer={answer} onAnswer={(a) => setAnswers({ ...answers, [idx]: a })} />
+          <AskPanel key={`${level.id}-${idx}`} q={step.ask} answer={answer} onAnswer={(a) => setAnswers({ ...answers, [idx]: a })} onHint={onHint} />
         )}
         {'ask' in step && answer && (
           <div className={`feedback ${answer.ok ? 'ok' : 'ng'}`}>
@@ -169,6 +203,8 @@ export default function GameShell({ game, onExit }: { game: GameDef; onExit: () 
   const [progress, setProgress] = useState<Progress>(() => loadProgress(game.id))
   const [view, setView] = useState<View>({ kind: 'map' })
   const [openItem, setOpenItem] = useState<Item | null>(null)
+  const [share, setShare] = useState<{ headline: string; sub: string } | null>(null)
+  const [saveOpen, setSaveOpen] = useState(false)
 
   useEffect(() => {
     saveProgress(game.id, progress)
@@ -186,8 +222,54 @@ export default function GameShell({ game, onExit }: { game: GameDef; onExit: () 
   }, [game])
 
   const doneCount = flats.filter((f) => progress.levels[f.level.id]).length
-  const unlocked = (gi: number) => gi === 0 || !!progress.levels[flats[gi - 1].level.id]
-  const chapterDone = (ci: number, p = progress) => game.chapters[ci].levels.every((l) => p.levels[l.id])
+  const levelsDone = (ci: number, p = progress) => game.chapters[ci].levels.every((l) => p.levels[l.id])
+  const chapterDone = (ci: number, p = progress) => levelsDone(ci, p) && !!p.exams[game.chapters[ci].id]
+  const unlocked = (gi: number) => {
+    if (gi === 0) return true
+    const f = flats[gi]
+    return f.li > 0 ? !!progress.levels[flats[gi - 1].level.id] : chapterDone(f.ci - 1)
+  }
+  const nextAfter = (gi: number) => {
+    const f = flats[gi]
+    if (f.li === f.chapter.levels.length - 1 && !progress.exams[f.chapter.id]) return { kind: 'exam' as const, ci: f.ci }
+    return gi + 1 < flats.length ? { kind: 'level' as const, gi: gi + 1 } : { kind: 'finale' as const }
+  }
+  const spendHint = () => {
+    if (progress.coins < HINT_COST) {
+      window.alert(`${game.theme.currency}不夠！需要 ${HINT_COST} 枚，可以做每日一題或經營模擬來賺。`)
+      return false
+    }
+    setProgress((p) => ({ ...p, coins: p.coins - HINT_COST }))
+    return true
+  }
+  const finishExam = (ci: number, passed: boolean, correct: number, total: number, wrong: Question[]) => {
+    const c = game.chapters[ci]
+    const first = passed && !progress.exams[c.id]
+    const coins = first ? 50 : 0
+    const next: Progress = {
+      ...progress,
+      coins: progress.coins + coins,
+      score: progress.score + (first ? 3 : 0),
+      exams: passed ? { ...progress.exams, [c.id]: Math.max(progress.exams[c.id] ?? 0, correct) } : progress.exams,
+      mistakes: [
+        ...progress.mistakes.filter((m) => !wrong.some((q) => q.q === m.q)),
+        ...wrong.map((q) => ({ levelId: c.levels[0].id, q: q.q, answer: answerText(q), explain: q.explain })),
+      ],
+    }
+    setProgress(next)
+    setView({ kind: 'examResult', ci, passed, correct, total, coins, promoted: first })
+  }
+  const answerDaily = (ok: boolean) => {
+    const d = today()
+    const y = new Date()
+    y.setDate(y.getDate() - 1)
+    setProgress((p) => {
+      if (p.daily.date === d) return p
+      const streak = p.daily.date === today(y) ? p.daily.streak + 1 : 1
+      return { ...p, coins: p.coins + dailyReward(streak, ok), daily: { date: d, streak } }
+    })
+  }
+  const sim = sims[game.id]
   const doneChapters = game.chapters.filter((_, ci) => chapterDone(ci)).length
   const rankName = doneChapters === 0 ? game.startRank : game.chapters[doneChapters - 1].rank
   const rankIcon = doneChapters === 0 ? game.startIcon : game.chapters[doneChapters - 1].icon
@@ -203,7 +285,16 @@ export default function GameShell({ game, onExit }: { game: GameDef; onExit: () 
     const correct = list.filter((x) => x.ok).length
     const stars = starsFor(correct, list.length)
     const prev = progress.levels[f.level.id]
-    const wasChapterDone = chapterDone(f.ci)
+    const passed = correct * 2 >= list.length
+    const newMistakes = [
+      ...progress.mistakes.filter((m) => !(m.levelId === f.level.id && list.some((x) => x.q.q === m.q))),
+      ...list.filter((x) => !x.ok).map((x) => ({ levelId: f.level.id, q: x.q.q, answer: answerText(x.q), explain: x.q.explain })),
+    ]
+    if (!passed) {
+      setProgress({ ...progress, mistakes: newMistakes })
+      setView({ kind: 'fail', gi, correct, total: list.length })
+      return
+    }
     const earned = prev ? 0 : correct * 10
     const next: Progress = {
       ...progress,
@@ -214,13 +305,10 @@ export default function GameShell({ game, onExit }: { game: GameDef; onExit: () 
         ...progress.levels,
         [f.level.id]: !prev || stars >= prev.stars ? { stars, correct, total: list.length } : prev,
       },
-      mistakes: [
-        ...progress.mistakes.filter((m) => !(m.levelId === f.level.id && list.some((x) => x.q.q === m.q))),
-        ...list.filter((x) => !x.ok).map((x) => ({ levelId: f.level.id, q: x.q.q, answer: answerText(x.q), explain: x.q.explain })),
-      ],
+      mistakes: newMistakes,
     }
     setProgress(next)
-    setView({ kind: 'reward', gi, correct, total: list.length, coins: earned, promoted: !wasChapterDone && chapterDone(f.ci, next) })
+    setView({ kind: 'reward', gi, correct, total: list.length, coins: earned, promoted: false })
   }
 
   const header = (
@@ -251,6 +339,7 @@ export default function GameShell({ game, onExit }: { game: GameDef; onExit: () 
           flat={f}
           meLook={lookFor(f.ci)}
           replay={!!progress.levels[f.level.id]}
+          onHint={spendHint}
           onExit={() => setView({ kind: 'map' })}
           onComplete={(list) => complete(view.gi, list)}
         />
@@ -258,11 +347,167 @@ export default function GameShell({ game, onExit }: { game: GameDef; onExit: () 
     )
   }
 
+  if (view.kind === 'exam') {
+    const c = game.chapters[view.ci]
+    return (
+      <div className={`game ${game.theme.className}`}>
+        <Exam
+          key={c.id}
+          game={game}
+          chapter={c}
+          meLook={lookFor(Math.max(0, view.ci - 1))}
+          onDone={(passed, correct, total, wrong) => finishExam(view.ci, passed, correct, total, wrong)}
+          onExit={() => setView({ kind: 'map' })}
+        />
+      </div>
+    )
+  }
+
   let body: ReactNode
-  if (view.kind === 'reward') {
+  if (view.kind === 'fail') {
+    const f = flats[view.gi]
+    body = (
+      <div className="card reward fail">
+        <div className="chest">😵</div>
+        <h2>這關沒過！</h2>
+        <p>
+          答對 {view.correct} / {view.total}，要答對一半以上才能拿到「{f.level.item.icon} {f.level.item.name}」。
+        </p>
+        <p className="muted">錯的題目已經放進錯題本。卡關時可以花 {HINT_COST} {game.theme.currency}用「🧧 錦囊」。</p>
+        <div className="row">
+          <button className="btn primary" onClick={() => setView({ kind: 'level', gi: view.gi })}>
+            再挑戰一次
+          </button>
+          <button className="btn" onClick={() => setView({ kind: 'mistakes' })}>
+            📕 看錯題本
+          </button>
+          <button className="btn ghost" onClick={() => setView({ kind: 'map' })}>
+            回地圖
+          </button>
+        </div>
+      </div>
+    )
+  } else if (view.kind === 'examResult') {
+    const c = game.chapters[view.ci]
+    const isLast = view.ci + 1 >= game.chapters.length
+    body = (
+      <div className={`card reward ${view.passed ? '' : 'fail'}`}>
+        <div className="chest">{view.passed ? '🏅' : '📛'}</div>
+        <h2>{view.passed ? `${game.theme.examName}通過！` : '落榜了…'}</h2>
+        <p className="score-line">
+          答對 {view.correct} / {view.total}
+          {view.coins > 0 && `　${game.theme.currencyIcon} +${view.coins}`}
+        </p>
+        {!view.passed && <p className="muted">3 顆心用完了。先回去複習這一階的寶物袋和錯題本，再來挑戰！</p>}
+        {view.passed && (
+          <div className="promote">
+            <Portrait look={lookFor(view.ci)} mood="happy" className="promote-portrait" />
+            <div>
+              <div className="muted">恭喜{game.theme.promote}！</div>
+              <h2>
+                {c.icon} {c.rank}
+              </h2>
+            </div>
+          </div>
+        )}
+        <div className="row">
+          {view.passed ? (
+            <>
+              <button className="btn primary" onClick={() => setView(isLast ? { kind: 'finale' } : { kind: 'level', gi: flats.findIndex((f) => f.ci === view.ci + 1) })}>
+                {isLast ? '🎉 看結局' : '前往下一階 ▶'}
+              </button>
+              <button className="btn" onClick={() => setShare({ headline: `${game.theme.promote}「${c.icon} ${c.rank}」`, sub: `通過第 ${view.ci + 1} 階${game.theme.examName}` })}>
+                📣 分享
+              </button>
+            </>
+          ) : (
+            <>
+              <button className="btn primary" onClick={() => setView({ kind: 'exam', ci: view.ci })}>
+                再考一次
+              </button>
+              <button className="btn" onClick={() => setView({ kind: 'bag' })}>
+                🎒 複習寶物袋
+              </button>
+            </>
+          )}
+          <button className="btn ghost" onClick={() => setView({ kind: 'map' })}>
+            回地圖
+          </button>
+        </div>
+      </div>
+    )
+  } else if (view.kind === 'sim' && sim) {
+    const Sim = sim.Component
+    body = (
+      <Sim
+        onExit={() => setView({ kind: 'map' })}
+        onFinish={(score, headline) => {
+          const best = progress.sims[game.id] ?? 0
+          const coins = score > best ? 30 : 10
+          setProgress({ ...progress, coins: progress.coins + coins, sims: { ...progress.sims, [game.id]: Math.max(best, score) } })
+          setShare({ headline, sub: `${game.theme.currencyIcon} +${coins}・你也來挑戰！` })
+          setView({ kind: 'map' })
+        }}
+      />
+    )
+  } else if (view.kind === 'print') {
+    const qs = flats.flatMap((f) => f.level.steps.flatMap((st) => ('ask' in st ? [{ f, q: st.ask }] : [])))
+    body = (
+      <div className="print-sheet">
+        <div className="row no-print">
+          <button className="btn primary" onClick={() => window.print()}>
+            🖨️ 列印 / 存成 PDF
+          </button>
+          <button className="btn ghost" onClick={() => setView({ kind: 'bag' })}>
+            回寶物袋
+          </button>
+        </div>
+        <h1>{game.title}・學習單</h1>
+        <p>姓名：＿＿＿＿＿＿　日期：＿＿＿＿＿＿</p>
+        {game.chapters.map((c) => (
+          <section key={c.id}>
+            <h2>
+              {c.icon} {c.rank}：{c.topic}
+            </h2>
+            {c.levels.map((l) => (
+              <div key={l.id} className="print-level">
+                <h3>
+                  {l.item.icon} {l.title}（寶物：{l.item.name}）
+                </h3>
+                <p>{l.item.desc}</p>
+                {l.steps.map((st, i) =>
+                  'note' in st ? (
+                    <div key={i}>
+                      <b>{st.note.title}</b>
+                      {st.note.body?.map((b, k) => <p key={k}>・{b}</p>)}
+                      {st.note.table && <Table t={st.note.table} />}
+                    </div>
+                  ) : null,
+                )}
+              </div>
+            ))}
+          </section>
+        ))}
+        <section className="page-break">
+          <h2>✏️ 練習題</h2>
+          <ol>
+            {qs.map(({ q }, i) => (
+              <li key={i}>
+                {q.q}
+                {q.type === 'choice' && <div>{q.options.map((o, k) => `（${'ABCDE'[k]}）${o}`).join('　')}</div>}
+                {q.type === 'tf' && <div>（　）對　（　）不對</div>}
+                {q.type === 'number' && <div>答：＿＿＿＿ {q.unit}</div>}
+              </li>
+            ))}
+          </ol>
+          <h2>解答</h2>
+          <p className="answers">{qs.map(({ q }, i) => `${i + 1}. ${answerText(q)}`).join('　')}</p>
+        </section>
+      </div>
+    )
+  } else if (view.kind === 'reward') {
     const f = flats[view.gi]
     const stars = starsFor(view.correct, view.total)
-    const isLast = view.gi + 1 >= flats.length
     body = (
       <div className="card reward">
         <div className="chest">🎁</div>
@@ -290,15 +535,14 @@ export default function GameShell({ game, onExit }: { game: GameDef; onExit: () 
           </div>
         )}
         <div className="row">
-          {isLast ? (
-            <button className="btn primary" onClick={() => setView({ kind: 'finale' })}>
-              🎉 看結局
-            </button>
-          ) : (
-            <button className="btn primary" onClick={() => setView({ kind: 'level', gi: view.gi + 1 })}>
-              下一關 ▶
-            </button>
-          )}
+          {(() => {
+            const n = nextAfter(view.gi)
+            return (
+              <button className="btn primary" onClick={() => setView(n)}>
+                {n.kind === 'exam' ? `📝 參加${game.theme.examName}` : n.kind === 'finale' ? '🎉 看結局' : '下一關 ▶'}
+              </button>
+            )
+          })()}
           <button className="btn" onClick={() => setView({ kind: 'level', gi: view.gi })}>
             再玩一次
           </button>
@@ -316,6 +560,9 @@ export default function GameShell({ game, onExit }: { game: GameDef; onExit: () 
           <p>
             已收集 {progress.items.length} / {allItems.length} 件。點寶物看重點筆記，隨時複習。
           </p>
+          <button className="btn" onClick={() => setView({ kind: 'print' })}>
+            🖨️ 列印學習單
+          </button>
         </div>
         {game.chapters.map((c) => (
           <section key={c.id} className="bag-group">
@@ -369,8 +616,9 @@ export default function GameShell({ game, onExit }: { game: GameDef; onExit: () 
       </div>
     )
   } else {
-    let firstOpen = flats.findIndex((f) => !progress.levels[f.level.id])
+    let firstOpen = flats.findIndex((f) => !progress.levels[f.level.id] && unlocked(f.gi))
     if (firstOpen < 0) firstOpen = flats.length
+    const examDue = game.chapters.findIndex((c, ci) => levelsDone(ci) && !progress.exams[c.id])
     body = (
       <div>
         <div className="map-hero">
@@ -387,7 +635,11 @@ export default function GameShell({ game, onExit }: { game: GameDef; onExit: () 
           </div>
         </div>
         <div className="map-actions">
-          {firstOpen < flats.length ? (
+          {examDue >= 0 ? (
+            <button className="btn primary" onClick={() => setView({ kind: 'exam', ci: examDue })}>
+              📝 參加{game.theme.examName}
+            </button>
+          ) : firstOpen < flats.length ? (
             <button className="btn primary" onClick={() => setView({ kind: 'level', gi: firstOpen })}>
               ▶ {doneCount === 0 ? '開始冒險' : '繼續冒險'}
             </button>
@@ -402,7 +654,20 @@ export default function GameShell({ game, onExit }: { game: GameDef; onExit: () 
           <button className="btn" onClick={() => setView({ kind: 'mistakes' })}>
             📕 錯題本（{progress.mistakes.length}）
           </button>
+          {sim && (
+            <button className="btn" onClick={() => setView({ kind: 'sim' })}>
+              {sim.name}
+              {progress.sims[game.id] !== undefined && `（最佳 ${progress.sims[game.id]}）`}
+            </button>
+          )}
+          <button className="btn" onClick={() => setShare({ headline: `${rankIcon} ${rankName}`, sub: `已過 ${doneCount} / ${flats.length} 關・收集 ${progress.items.length} 件寶物` })}>
+            📣 分享戰績
+          </button>
+          <button className="btn" onClick={() => setSaveOpen(true)}>
+            💾 存檔碼
+          </button>
         </div>
+        <Daily game={game} progress={progress} onAnswered={answerDaily} />
         <ol className="world-map">
           {game.chapters.map((c, ci) => {
             const cDone = chapterDone(ci)
@@ -436,6 +701,16 @@ export default function GameShell({ game, onExit }: { game: GameDef; onExit: () 
                       </button>
                     )
                   })}
+                  {(() => {
+                    const done = !!progress.exams[c.id]
+                    const open = levelsDone(ci)
+                    return (
+                      <button className={`level-node exam-node ${done ? 'done' : open ? 'open current' : 'locked'}`} disabled={!open} onClick={() => setView({ kind: 'exam', ci })}>
+                        <span className="level-dot">{done ? '🏅' : open ? '📝' : '🔒'}</span>
+                        <span className="level-name">{game.theme.examName}</span>
+                      </button>
+                    )
+                  })()}
                 </div>
               </li>
             )
@@ -463,6 +738,8 @@ export default function GameShell({ game, onExit }: { game: GameDef; onExit: () 
     <div className={`game ${game.theme.className}`}>
       {header}
       <main className="game-main">{body}</main>
+      {share && <Share game={game} look={currentLook} headline={share.headline} sub={share.sub} onClose={() => setShare(null)} />}
+      {saveOpen && <SaveCode gameId={game.id} progress={progress} onImport={setProgress} onClose={() => setSaveOpen(false)} />}
       {openItem && (
         <div className="modal" onClick={() => setOpenItem(null)}>
           <div className="card item-modal" onClick={(e) => e.stopPropagation()}>

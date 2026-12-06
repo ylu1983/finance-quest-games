@@ -1,25 +1,6 @@
 import { useState } from 'react'
 import type { Question, TableData } from './types'
-
-export function parseNum(s: string, unit?: string) {
-  let t = s.normalize('NFKC').replace(/[,\s]/g, '').replace(/^[−–]/, '-')
-  const short = unit && unit.length > 1 && unit.endsWith('元') ? unit.slice(0, -1) : undefined
-  if (unit && t.endsWith(unit)) t = t.slice(0, -unit.length)
-  else if (short && t.endsWith(short)) t = t.slice(0, -short.length)
-  return Number(t.replace(/%$/, ''))
-}
-
-export function isCorrectNumber(q: Extract<Question, { type: 'number' }>, input: string) {
-  const v = parseNum(input, q.unit)
-  if (!Number.isFinite(v) || input.trim() === '') return false
-  return Math.abs(v - q.answer) <= (q.tolerance ?? 0.05)
-}
-
-export function answerText(q: Question) {
-  if (q.type === 'choice') return q.options[q.answer]
-  if (q.type === 'tf') return q.answer ? '對（O）' : '不對（X）'
-  return `${q.answer.toLocaleString()}${q.unit ?? ''}`
-}
+import { HINT_COST, isCorrectNumber } from './askUtils'
 
 export function Table({ t }: { t: TableData }) {
   return (
@@ -40,8 +21,6 @@ export function Table({ t }: { t: TableData }) {
 export const Stars = ({ n }: { n: number }) => <span className="stars">{'★'.repeat(n)}{'☆'.repeat(3 - n)}</span>
 
 export type Answer = { ok: boolean; picked: number | boolean | string }
-
-export const HINT_COST = 20
 
 function wrongToHide(q: Extract<Question, { type: 'choice' }>) {
   const wrong = q.options.map((_, i) => i).filter((i) => i !== q.answer)
@@ -122,6 +101,7 @@ export function AskPanel({
           )
         })}
       </div>
+      {hinted && !done && <p className="hint">🧧 錦囊：已幫你刪掉錯的選項{q.hint ? `。${q.hint}` : ''}</p>}
       {hintBtn}
     </div>
   )

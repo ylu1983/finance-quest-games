@@ -1,18 +1,13 @@
 import type { GameDef, Progress, Question } from './types'
 import { AskPanel, type Answer } from './Ask'
 import { useState } from 'react'
-
-export const today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+import { today } from './daily'
 
 function pick(game: GameDef, date: string): { q: Question; who: string } {
   const pool = game.chapters.flatMap((c) => c.levels.flatMap((l) => l.steps.flatMap((s) => ('ask' in s ? [{ q: s.ask, who: s.who }] : []))))
   let h = 0
   for (const ch of date + game.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0
   return pool[h % pool.length]
-}
-
-export function dailyReward(streak: number, ok: boolean) {
-  return ok ? 20 + Math.min(streak, 7) * 5 : 5
 }
 
 export default function Daily({ game, progress, onAnswered }: { game: GameDef; progress: Progress; onAnswered: (ok: boolean) => void }) {

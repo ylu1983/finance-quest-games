@@ -4,7 +4,7 @@ import { clearProgress, loadProgress, saveProgress } from './storage'
 import Portrait from './Portrait'
 import Scene from './Scene'
 import { AskPanel, Stars, Table, type Answer } from './Ask'
-import { HINT_COST, answerText } from './askUtils'
+import { HINT_COST, answerText, type PoolQ } from './askUtils'
 import Exam from './Exam'
 import Daily from './Daily'
 import { dailyReward, today } from './daily'
@@ -261,7 +261,7 @@ export default function GameShell({ game, onExit }: { game: GameDef; onExit: () 
     setProgress((p) => ({ ...p, coins: p.coins - HINT_COST }))
     return true
   }
-  const finishExam = (ci: number, passed: boolean, correct: number, total: number, wrong: Question[]) => {
+  const finishExam = (ci: number, passed: boolean, correct: number, total: number, results: (PoolQ & { ok: boolean })[]) => {
     const c = game.chapters[ci]
     const first = passed && !progress.exams[c.id]
     const coins = first ? 50 : 0
@@ -271,8 +271,8 @@ export default function GameShell({ game, onExit }: { game: GameDef; onExit: () 
       score: progress.score + (first ? 3 : 0),
       exams: passed ? { ...progress.exams, [c.id]: Math.max(progress.exams[c.id] ?? 0, correct) } : progress.exams,
       mistakes: [
-        ...progress.mistakes.filter((m) => !wrong.some((q) => q.q === m.q)),
-        ...wrong.map((q) => ({ levelId: c.levels[0].id, q: q.q, answer: answerText(q), explain: q.explain })),
+        ...progress.mistakes.filter((m) => !results.some((r) => r.q.q === m.q)),
+        ...results.filter((r) => !r.ok).map((r) => ({ levelId: r.levelId, q: r.q.q, answer: answerText(r.q), explain: r.q.explain })),
       ],
     }
     setProgress(next)
@@ -375,7 +375,7 @@ export default function GameShell({ game, onExit }: { game: GameDef; onExit: () 
           game={game}
           chapter={c}
           meLook={lookFor(Math.max(0, view.ci - 1))}
-          onDone={(passed, correct, total, wrong) => finishExam(view.ci, passed, correct, total, wrong)}
+          onDone={(passed, correct, total, results) => finishExam(view.ci, passed, correct, total, results)}
           onExit={() => setView({ kind: 'map' })}
         />
       </div>

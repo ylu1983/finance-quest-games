@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { Chapter, GameDef, Look, Question } from './types'
+import type { Chapter, GameDef, Look } from './types'
 import { AskPanel, type Answer } from './Ask'
 import { answerText, askPool, type PoolQ } from './askUtils'
 import Portrait from './Portrait'
@@ -18,7 +18,7 @@ export default function Exam({
   game: GameDef
   chapter: Chapter
   meLook: Look
-  onDone: (passed: boolean, correct: number, total: number, wrong: Question[]) => void
+  onDone: (passed: boolean, correct: number, total: number, results: (PoolQ & { ok: boolean })[]) => void
   onExit: () => void
 }) {
   const [pool] = useState(() => {
@@ -45,7 +45,7 @@ export default function Exam({
 
   const finish = () => {
     const correct = answers.filter((a) => a.ok).length
-    onDone(lives > 0, correct, answers.length, pool.filter((_, k) => answers[k] && !answers[k].ok).map((p) => p.q))
+    onDone(lives > 0, correct, answers.length, pool.flatMap((p, k) => (answers[k] ? [{ ...p, ok: answers[k].ok }] : [])))
   }
   const next = () => {
     if (lives <= 0 || i + 1 >= pool.length) return finish()
